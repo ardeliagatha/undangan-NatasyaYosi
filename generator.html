@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Pembuat Link Undangan</title>
+<style>
+:root{--ink:#0d1a16;--moss:#1f3a31;--gold:#d8c298;--ivory:#f4efe4}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--ink);color:var(--ivory);line-height:1.6;padding:28px 18px 60px}
+.wrap{max-width:640px;margin:0 auto}
+h1{font:400 1.9rem Georgia,serif;color:var(--gold);margin-bottom:6px}
+.sub{color:#bdb7a7;font-size:.92rem;margin-bottom:24px}
+label{display:block;font-size:.85rem;color:var(--gold);margin:18px 0 6px}
+textarea,input{width:100%;background:rgba(244,239,228,.07);border:1px solid rgba(216,194,152,.4);border-radius:12px;padding:12px 14px;color:var(--ivory);font:inherit}
+textarea:focus,input:focus{outline:2px solid var(--gold);outline-offset:1px}
+small{display:block;color:#9d9788;font-size:.8rem;margin-top:5px}
+.btn{border:1px solid var(--gold);background:transparent;color:var(--ivory);font:500 .9rem system-ui,sans-serif;padding:10px 18px;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
+.btn:hover,.btn:focus-visible{background:var(--gold);color:var(--ink);outline:none}
+.btn.main{width:100%;margin-top:22px;padding:14px}
+.btn.done{background:var(--gold);color:var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:center;margin:30px 0 4px}
+.item{border:1px solid rgba(216,194,152,.3);background:rgba(31,58,49,.4);border-radius:14px;padding:14px 16px;margin-top:12px}
+.item b{display:block;font-size:1.05rem}
+.item .url{font-size:.78rem;color:#bdb7a7;word-break:break-all;margin:4px 0 10px}
+.item .acts{display:flex;gap:8px;flex-wrap:wrap}
+.item .btn{padding:8px 16px;font-size:.82rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pembuat Link Undangan</h1>
+  <p class="sub">Tulis nama tamu, lalu klik Buat Link. Tiap tamu akan mendapat link sendiri, dan nama mereka muncul di cover undangan.</p>
+
+  <label for="names">Daftar tamu (satu nama per baris)</label>
+  <textarea id="names" rows="7" placeholder="Ardel&#10;Yngwie&#10;Bapak Budi &amp; Keluarga | 081234567890"></textarea>
+  <small>Nomor WhatsApp boleh ditambahkan setelah tanda <b>|</b> supaya tombol WhatsApp langsung membuka chat orang itu. Kalau tidak diisi, kamu bisa memilih kontaknya sendiri.</small>
+
+  <label for="tpl">Pesan yang dikirim</label>
+  <textarea id="tpl" rows="6"></textarea>
+  <small>Jangan hapus <b>{nama}</b> dan <b>{link}</b>. Keduanya akan terisi otomatis.</small>
+
+  <button class="btn main" id="go">Buat Link</button>
+
+  <div class="row" id="head" hidden><b id="count"></b><button class="btn" id="copyAll">Salin semua</button></div>
+  <div id="out"></div>
+</div>
+
+<script>
+/* ===== EDIT BAGIAN INI (opsional) ===== */
+/* Alamat undangan. Kosongkan untuk otomatis memakai undangan.html di folder yang sama dengan halaman ini. */
+const INVITATION_URL = "";
+const DEFAULT_MESSAGE = "Kepada Yth. {nama},\n\nDengan penuh sukacita, kami mengundang Anda untuk hadir di hari pernikahan kami. Detail acara ada di undangan digital berikut:\n\n{link}\n\nMerupakan kehormatan bagi kami apabila Anda berkenan hadir dan memberikan doa restu.\n\nTerima kasih.";
+/* ======================================= */
+
+const $=s=>document.querySelector(s);
+$("#tpl").value=DEFAULT_MESSAGE;
+const base=INVITATION_URL||new URL("undangan.html",location.href).href;
+
+let rows=[];
+const mk=nama=>base+(base.includes("?")?"&":"?")+"to="+encodeURIComponent(nama);
+const wa=p=>{p=p.replace(/\D/g,"");return p.startsWith("0")?"62"+p.slice(1):p};
+const msg=r=>$("#tpl").value.replaceAll("{nama}",r.nama).replaceAll("{link}",r.link);
+
+$("#go").onclick=()=>{
+  rows=$("#names").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
+    const [nama,phone=""]=l.split("|").map(x=>x.trim());
+    return {nama,phone,link:mk(nama)};
+  });
+  $("#head").hidden=!rows.length;
+  $("#count").textContent=rows.length+" link";
+  $("#out").innerHTML=rows.map((r,i)=>`<div class="item"><b></b><div class="url"></div>
+    <div class="acts"><button class="btn" data-a="link" data-i="${i}">Salin link</button>
+    <button class="btn" data-a="msg" data-i="${i}">Salin pesan</button>
+    <button class="btn" data-a="wa" data-i="${i}">WhatsApp</button></div></div>`).join("");
+  document.querySelectorAll("#out .item").forEach((el,i)=>{el.querySelector("b").textContent=rows[i].nama;el.querySelector(".url").textContent=rows[i].link});
+};
+
+async function copy(t,btn){
+  try{await navigator.clipboard.writeText(t)}catch(e){const x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();document.execCommand("copy");x.remove()}
+  const old=btn.textContent;btn.textContent="Tersalin";btn.classList.add("done");
+  setTimeout(()=>{btn.textContent=old;btn.classList.remove("done")},1800);
+}
+$("#out").onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const r=rows[+b.dataset.i];
+  if(b.dataset.a==="link")copy(r.link,b);
+  if(b.dataset.a==="msg")copy(msg(r),b);
+  if(b.dataset.a==="wa")window.open("https://wa.me/"+(r.phone?wa(r.phone):"")+"?text="+encodeURIComponent(msg(r)),"_blank","noopener");
+};
+$("#copyAll").onclick=e=>copy(rows.map(r=>r.nama+"\t"+r.link).join("\n"),e.target);
+</script>
+</body>
+</html>
